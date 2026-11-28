@@ -6,12 +6,17 @@ Layout: live AI view on the left, status + readings on the right,
 Run:    python dashboard.py     (run monitor.py in another terminal for readings)
 Open:   http://localhost:5000
 """
-import csv, glob, os, threading, time
+import csv, glob, os, sys, threading, time
 from collections import Counter, deque
 import cv2, numpy as np, requests
+from PIL import Image
 import torch; torch.set_num_threads(2)          # leave CPU free for the video
 from flask import Flask, Response, jsonify
-from ultralytics import YOLO, YOLOWorld
+from ultralytics import YOLOWorld
+
+# Add project root to sys.path so src imports work reliably
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+from src.engine.model import FruitCNN, CLASS_NAMES, get_default_transform
 
 # ------------------------------------------------------------------ settings
 ESP32_IP   = os.getenv("ESP32_IP", "192.168.1.31")     # Auto-detected active ESP32 IP
@@ -25,14 +30,6 @@ DET_CONF   = 0.10       # detector confidence: higher = fewer wrong boxes
 COLOUR_BOX_CONF = 0.85   # backup colour box is shown only if the classifier is this sure
 SEND_FPS   = 20         # max frames per second sent to the browser
 
-def newest_classifier():
-    """Use the most recently trained classifier (v3 after the ESP32 fine-tune), or fallback to yolov8n-cls."""
-    found = glob.glob(os.path.join("runs", "**", "weights", "best.pt"), recursive=True)
-    if not found:
-        print("ℹ️ No custom classifier found under runs/. Using default yolov8n-cls.pt...")
-        return "yolov8n-cls.pt"
-    return max(found, key=os.path.getmtime)
-
 PROMPTS = ["apple", "banana", "orange", "grape", "guava", "jujube", "pomegranate",
            "strawberry", "mango", "pear", "lemon", "lime", "peach", "kiwi", "plum",
            "persimmon", "papaya", "fig", "apricot", "avocado", "fruit"]
@@ -41,18 +38,37 @@ PROMPTS = ["apple", "banana", "orange", "grape", "guava", "jujube", "pomegranate
 print("Loading models ...")
 detector = YOLOWorld(DET_WEIGHTS)
 detector.set_classes(PROMPTS)
-cls_path = newest_classifier()
-classifier = YOLO(cls_path)
-print("Classifier:", cls_path)
+
+# Load 7-class PyTorch FruitCNN MobileNetV2 classifier
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+cnn_model = FruitCNN(num_classes=len(CLASS_NAMES)).to(device)
+model_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "models", "fruit_classifier.pth"))
+if os.path.exists(model_path):
+    cnn_model.load_state_dict(torch.load(model_path, map_location=device))
+    print(f"Loaded FruitCNN model from {model_path}")
+else:
+    print(f"Warning: {model_path} not found!")
+cnn_model.eval()
+transform = get_default_transform()
 
 def classify(crop):
-    res = classifier.predict(crop, imgsz=224, verbose=False)[0]
-    return res.names[res.probs.top1], float(res.probs.top1conf)
+    if crop is None or crop.size == 0:
+        return "Not A Fruit", 0.0
+    rgb_crop = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
+    pil_img = Image.fromarray(rgb_crop)
+    tensor = transform(pil_img).unsqueeze(0).to(device)
+    with torch.no_grad():
+        logits = cnn_model(tensor)
+        probs = torch.softmax(logits, dim=1).squeeze(0)
+        top_prob, top_idx = torch.max(probs, dim=0)
+        label = CLASS_NAMES[top_idx.item()]
+        conf = top_prob.item()
+    return label, conf
 
 def colour(label, conf):
-    if conf < MIN_CONF:
-        return (150, 150, 150)                                   # grey = unsure
-    return (0, 0, 220) if label.endswith("_rotten") else (0, 190, 0)
+    if conf < MIN_CONF or "not a fruit" in label.lower():
+        return (150, 150, 150)                                   # grey = unsure / non-fruit
+    return (0, 0, 220) if "rotten" in label.lower() else (0, 190, 0)
 
 # ------------------------------------------------------------------ shared state
 lock = threading.Lock()
@@ -175,14 +191,15 @@ def ai_worker():
                 continue
             crop = frame[max(0, y1 - ph):min(h, y2 + ph), max(0, x1 - pw):min(w, x2 + pw)]
             label, conf = classify(crop)
-            boxes.append((x1, y1, x2, y2, label, conf))
+            if "not a fruit" not in label.lower():
+                boxes.append((x1, y1, x2, y2, label, conf))
         boxes = keep_best(boxes)
         if not boxes:                                            # detector missed: find it by colour
             region = colour_region(frame)
             if region:
                 x1, y1, x2, y2 = region
                 label, conf = classify(frame[y1:y2, x1:x2])
-                if conf >= COLOUR_BOX_CONF:                      # only keep it if clearly a fruit
+                if "not a fruit" not in label.lower() and conf >= COLOUR_BOX_CONF:                      # only keep it if clearly a fruit
                     boxes.append((x1, y1, x2, y2, label, conf))
             # no whole-image guess any more: no box = "no fruit seen"
         n += 1
