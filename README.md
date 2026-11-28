@@ -22,6 +22,39 @@ An end-to-end, real-time edge AI computer vision and IoT multi-sensor system for
 
 ---
 
+## 🔌 Hardware Schematics & Breadboard Wiring Diagram
+
+![Hardware Wiring Diagram](docs/figures/hardware_wiring_diagram.png)
+
+### 📌 Pinout & Connection Matrix
+
+| Component | Sensor Pin | ESP32-CAM Header Pin | Voltage Level | Notes & Function |
+| :--- | :--- | :--- | :--- | :--- |
+| **Power Input** | Micro-USB | **ESP32-CAM-MB Baseboard** | 5V DC | Supplies power to board and 5V rail |
+| **MQ-135 Gas Sensor** | **VCC** | **5V** | 5V | Power for internal heating coil |
+| | **GND** | **GND** | 0V | Common Ground |
+| | **AO** (Analog Out) | **IO13** (`GPIO 13`) via Divider | **0V – 3.3V** | Scaled analog voltage output |
+| **DHT22 Sensor** | **VCC** | **3.3V** or **5V** | 3.3V / 5V | Powers internal sensor IC |
+| | **GND** | **GND** | 0V | Common Ground |
+| | **DATA** | **IO15** (`GPIO 15`) | 3.3V Logic | Digital 1-Wire temperature/humidity signal |
+
+---
+
+### ⚠️ Voltage Divider Protection Circuit for MQ-135 (5V $\rightarrow$ 3.3V)
+
+> [!IMPORTANT]
+> **Why is a Voltage Divider Required?**  
+> The **MQ-135 Gas Sensor** operates on a **5V** supply and its Analog Output (**AO**) pin can swing up to **5V**. However, the **ESP32-CAM GPIO pins (including IO13 / ADC2)** are strictly rated for **3.3V Max** (3.6V absolute limit). Connecting a raw 5V analog signal directly to IO13 can damage the ESP32 ADC pin or lead to inaccurate ADC readings.
+
+#### 🧮 Recommended Resistor Values:
+To scale the $0-5\text{V}$ range down to a safe $0-3.23\text{V}$ range:
+* **$R_1$ (Series Resistors)**: $1.8\text{k}\Omega$ (or $10\text{k}\Omega$) between MQ-135 **AO** and **IO13**
+* **$R_2$ (Pull-down Resistor)**: $3.3\text{k}\Omega$ (or $20\text{k}\Omega$) between **IO13** and **GND**
+
+$$\text{Output Voltage } V_{\text{out}} = V_{\text{in}} \times \left(\frac{R_2}{R_1 + R_2}\right) = 5.0\text{V} \times \left(\frac{3.3\text{k}\Omega}{1.8\text{k}\Omega + 3.3\text{k}\Omega}\right) \approx 3.235\text{V}$$
+
+---
+
 ## 📐 System Architecture Pipeline
 
 ```mermaid
@@ -83,7 +116,9 @@ esp-32-Fruit-Spoilage-Detector/
 │   └── utils/                   # Shared utility modules
 │
 ├── docs/                        # Project Documentation & Reports
-│   ├── figures/                 # SVG & PNG Report Figures (Confusion matrix, 2D plane, etc.)
+│   ├── figures/                 # SVG & PNG Report Figures
+│   │   ├── hardware_wiring_diagram.png # Hardware wiring & voltage divider diagram
+│   │   ├── hardware_wiring_diagram.svg
 │   │   ├── classification_2d_plane.svg
 │   │   ├── confusion_matrix.svg
 │   │   ├── learning_curves.svg
@@ -108,7 +143,7 @@ esp-32-Fruit-Spoilage-Detector/
 ## ⚡ Quick Start & Installation
 
 ### 1. Hardware Setup & ESP32 Firmware Flashing
-1. Connect DHT22 data pin to `GPIO 15` and MQ-135 analog output to `GPIO 13` on the ESP32-CAM.
+1. Wire components according to the [Hardware Wiring Diagram](#-hardware-schematics--breadboard-wiring-diagram).
 2. Open [`firmware/ESP32Cam_WebServer/ESP32Cam_WebServer.ino`](file:///d:/Projects/Arduino/FruitClassification/firmware/ESP32Cam_WebServer/ESP32Cam_WebServer.ino) in Arduino IDE or compile via `arduino-cli`.
 3. Include libraries located in `firmware/libraries/` (`DHT_sensor_library`, `Adafruit_Unified_Sensor`).
 4. Select board **AI Thinker ESP32-CAM** and flash the firmware over serial.
@@ -140,21 +175,25 @@ Open `http://localhost:5000` to view real-time YOLO-World fruit localization, li
 
 ## 📊 Performance Benchmarks & Figures
 
-### **1. MobileNetV2 Training Convergence (20 Epochs)**
+### **1. Hardware Breadboard & Multi-Sensor Wiring Diagram**
+![Hardware Wiring Diagram](docs/figures/hardware_wiring_diagram.png)
+*Figure 1: Complete circuit wiring layout showing ESP32-CAM pinout, DHT22 (IO15), MQ-135 (IO13), and 5V-to-3.3V voltage divider.*
+
+### **2. MobileNetV2 Training Convergence (20 Epochs)**
 ![Learning Curves](docs/figures/learning_curves.png)
-*Figure 1: Cross-entropy loss and top-1 accuracy convergence over 20 training epochs.*
+*Figure 2: Cross-entropy loss and top-1 accuracy convergence over 20 training epochs.*
 
-### **2. Confusion Matrix under Compression Stream Noise**
+### **3. Confusion Matrix under Compression Stream Noise**
 ![Confusion Matrix](docs/figures/confusion_matrix.png)
-*Figure 2: Model achieving 98.3% classification accuracy across 7 categories under simulated ESP32 JPEG compression noise.*
+*Figure 3: Model achieving 98.3% classification accuracy across 7 categories under simulated ESP32 JPEG compression noise.*
 
-### **3. 2D PCA Feature Subspace**
+### **4. 2D PCA Feature Subspace**
 ![2D Classification Plane](docs/figures/classification_2d_plane.png)
-*Figure 3: 2D Principal Component Analysis (PCA) feature subspace demonstrating cluster separation between fresh, rotten, and non-fruit categories.*
+*Figure 4: 2D Principal Component Analysis (PCA) feature subspace demonstrating cluster separation between fresh, rotten, and non-fruit categories.*
 
-### **4. Hardware Resolution & Latency Benchmarks**
+### **5. Hardware Resolution & Latency Benchmarks**
 ![Hardware Benchmarks](docs/figures/resolution_benchmark.png)
-*Figure 4: Frame rate (FPS) vs PyTorch CPU inference latency across stream resolutions.*
+*Figure 5: Frame rate (FPS) vs PyTorch CPU inference latency across stream resolutions.*
 
 ---
 
