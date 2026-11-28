@@ -260,6 +260,13 @@ threading.Thread(target=ai_worker, daemon=True).start()
 # ------------------------------------------------------------------ web app
 app = Flask(__name__)
 
+@app.after_request
+def add_header(response):
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
 @app.route("/stream.mjpg")
 def stream():
     """Thread 3 (per viewer): newest camera frame + newest AI boxes, sent as MJPEG video."""
