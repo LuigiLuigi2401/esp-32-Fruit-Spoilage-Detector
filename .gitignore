@@ -15,6 +15,11 @@ kaggle.json
 *.zip
 *.tar.gz
 
+# Pretrained Weights & Downloads
+*.pt
+weights/
+runs/
+
 # PyInstaller / Build outputs
 build/
 dist/

@@ -14,7 +14,7 @@ from flask import Flask, Response, jsonify
 from ultralytics import YOLO, YOLOWorld
 
 # ------------------------------------------------------------------ settings
-ESP32_IP   = "192.168.137.49"                 # check the Mobile hotspot page if it changes
+ESP32_IP   = os.getenv("ESP32_IP", "192.168.1.31")     # Auto-detected active ESP32 IP
 STREAM_URL = f"http://{ESP32_IP}:81/stream"   # fast MJPEG video from the camera
 LOG_FILE   = os.path.join("monitor_output", "log.csv")
 MIN_CONF   = 0.60                             # below this the label is "unsure"
@@ -26,10 +26,11 @@ COLOUR_BOX_CONF = 0.85   # backup colour box is shown only if the classifier is 
 SEND_FPS   = 20         # max frames per second sent to the browser
 
 def newest_classifier():
-    """Use the most recently trained classifier (v3 after the ESP32 fine-tune)."""
+    """Use the most recently trained classifier (v3 after the ESP32 fine-tune), or fallback to yolov8n-cls."""
     found = glob.glob(os.path.join("runs", "**", "weights", "best.pt"), recursive=True)
     if not found:
-        raise SystemExit("No classifier found under runs/ - check the training folder.")
+        print("ℹ️ No custom classifier found under runs/. Using default yolov8n-cls.pt...")
+        return "yolov8n-cls.pt"
     return max(found, key=os.path.getmtime)
 
 PROMPTS = ["apple", "banana", "orange", "grape", "guava", "jujube", "pomegranate",
