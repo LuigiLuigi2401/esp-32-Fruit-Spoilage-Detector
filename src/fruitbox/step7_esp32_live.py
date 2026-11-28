@@ -51,7 +51,7 @@ while True:
         if conf < MIN_CONF:
             color, text = GREY, f"unsure ({label} {conf:.2f})"
         else:
-            color = RED if label.endswith("_rotten") else GREEN
+            color = RED if "rotten" in label.lower() else GREEN
             text = f"{label.replace('_', ' ')} {conf:.2f}"
         cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
         cv2.putText(frame, text, (x1, max(20, y1 - 8)),
