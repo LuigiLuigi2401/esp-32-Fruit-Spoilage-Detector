@@ -15,6 +15,13 @@ kaggle.json
 *.zip
 *.tar.gz
 
+# PyInstaller / Build outputs
+build/
+dist/
+scratch/
+*.spec
+confusion_matrix.png
+
 # Virtual Environments
 .venv/
 env/
