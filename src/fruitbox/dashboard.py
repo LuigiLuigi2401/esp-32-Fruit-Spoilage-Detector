@@ -377,17 +377,23 @@ let lastRatio=null, liveOK=false;
 function liveStatus(s){
   liveOK=true;
   let st, why=[];
-  const rotten = s.label && s.label.endsWith('_rotten');
-  if(!s.label) why.push('no fruit seen');
+  const labelLower = s.label ? s.label.toLowerCase() : '';
+  const rotten = s.label && labelLower.includes('rotten');
+  const notFruit = !s.label || labelLower.includes('not a fruit');
+
+  if(notFruit) why.push('no fruit seen');
   else if(rotten) why.push('camera sees rot');
+
   if(lastRatio!==null && lastRatio>={{SPOIL}}) why.push('gas x'+lastRatio.toFixed(2));
   else if(lastRatio!==null && lastRatio>={{WARN}}) why.push('gas rising x'+lastRatio.toFixed(2));
-  if(rotten || (lastRatio!==null && lastRatio>={{SPOIL}})) st='SPOILED';
-  else if(!s.label || (lastRatio!==null && lastRatio>={{WARN}})) st='EARLY WARNING';
+
+  if((!notFruit && rotten) || (lastRatio!==null && lastRatio>={{SPOIL}})) st='SPOILED';
+  else if(notFruit || (lastRatio!==null && lastRatio>={{WARN}})) st='EARLY WARNING';
   else { st='FRESH'; why=['looks fresh, gas normal']; }
+
   $('banner').textContent=st; $('banner').style.background=COL[st];
   $('reason').textContent=why.join(', ');
-  $('ai').textContent=s.label? nice(s.label)+' ('+Math.round(s.conf*100)+'% sure)' : 'no fruit seen';
+  $('ai').textContent=(s.label && !notFruit)? nice(s.label)+' ('+Math.round(s.conf*100)+'% sure)' : 'no fruit seen';
 }
 // ---------- charts
 let gasChart=null, climChart=null;

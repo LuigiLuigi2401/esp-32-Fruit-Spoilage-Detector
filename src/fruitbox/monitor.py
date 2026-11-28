@@ -111,7 +111,7 @@ def decide(camera, gas_ratio):
         if conf < MIN_CONF:
             cam_unsure = True
             reasons.append(f"camera unsure ({conf:.2f})")
-        elif label.endswith("_rotten"):
+        elif "rotten" in label.lower():
             cam_rotten = True
             reasons.append("camera sees rot")
 
