@@ -1,17 +1,14 @@
-import csv
-import json
-import time
+import sys, os, csv, json, time
 from datetime import datetime
 from pathlib import Path
+import cv2, numpy as np, requests, torch
 
-import cv2
-import numpy as np
-import requests
-from ultralytics import YOLO, YOLOWorld
+# Add project root to sys.path
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+from src.engine.model import FruitCNN, CLASS_NAMES, get_default_transform, detect_and_classify_multi_objects
 
 # ---------------- Settings ----------------
-ESP32_IP = "192.168.137.49"
-MODEL_PATH = "runs/classify/runs/fruit_cls_v3/weights/best.pt"
+ESP32_IP = "192.168.1.31"
 INTERVAL_SEC = 60            # one check per minute
 MIN_CONF = 0.60              # below this the camera is "unsure"
 WARN_RATIO = 1.3             # gas 30% above fresh baseline -> early warning
@@ -25,15 +22,13 @@ BASELINE_FILE = OUT_DIR / "baseline.json"
 PHOTO_DIR.mkdir(parents=True, exist_ok=True)
 
 # ---------------- Models ----------------
-PROMPTS = [
-    "apple", "banana", "orange", "mango", "strawberry",
-    "grape", "pomegranate", "guava", "lemon", "lime",
-    "pear", "peach", "kiwi", "pineapple", "watermelon",
-    "papaya", "plum", "cherry", "apricot", "fig", "fruit",
-]
-detector = YOLOWorld("yolov8s-worldv2.pt")
-detector.set_classes(PROMPTS)
-classifier = YOLO(MODEL_PATH)
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+cnn_model = FruitCNN(num_classes=len(CLASS_NAMES)).to(device)
+model_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "models", "fruit_classifier.pth"))
+if os.path.exists(model_path):
+    cnn_model.load_state_dict(torch.load(model_path, map_location=device))
+cnn_model.eval()
+transform = get_default_transform()
 
 
 # ---------------- ESP32 helpers ----------------
@@ -62,17 +57,22 @@ def get_sensors():
 
 # ---------------- Camera analysis ----------------
 def analyse_photo(frame):
-    """Find the biggest fruit and classify it. Returns (label, confidence, box) or None."""
-    det = detector.predict(frame, imgsz=320, conf=0.15, verbose=False)[0]
-    if len(det.boxes) == 0:
+    """Find the fruit and classify it using FruitCNN + Region Proposals. Returns (label, confidence, box) or None."""
+    results = detect_and_classify_multi_objects(
+        frame,
+        model=cnn_model,
+        transform=transform,
+        device=device,
+        confidence_threshold=30.0,
+        min_area=800
+    )
+    valid = [r for r in results if "not a fruit" not in r['class'].lower()]
+    if not valid:
         return None
-    boxes = [tuple(map(int, b.xyxy[0])) for b in det.boxes]
-    x1, y1, x2, y2 = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
-    h, w = frame.shape[:2]
-    pw, ph = int((x2 - x1) * 0.1), int((y2 - y1) * 0.1)
-    crop = frame[max(0, y1 - ph):min(h, y2 + ph), max(0, x1 - pw):min(w, x2 + pw)]
-    res = classifier.predict(crop, imgsz=224, verbose=False)[0]
-    return res.names[res.probs.top1], float(res.probs.top1conf), (x1, y1, x2, y2)
+    best = max(valid, key=lambda r: r['box'][2] * r['box'][3])
+    x, y, bw, bh = best['box']
+    conf = best['confidence'] / 100.0 if best['confidence'] > 1.0 else best['confidence']
+    return best['class'], conf, (x, y, x + bw, y + bh)
 
 
 # ---------------- Baseline ----------------

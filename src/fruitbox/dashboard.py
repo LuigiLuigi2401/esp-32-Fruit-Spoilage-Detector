@@ -16,7 +16,7 @@ from ultralytics import YOLOWorld
 
 # Add project root to sys.path so src imports work reliably
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-from src.engine.model import FruitCNN, CLASS_NAMES, get_default_transform
+from src.engine.model import FruitCNN, CLASS_NAMES, get_default_transform, detect_and_classify_multi_objects
 
 # ------------------------------------------------------------------ settings
 ESP32_IP   = os.getenv("ESP32_IP", "192.168.1.31")     # Auto-detected active ESP32 IP
@@ -79,19 +79,19 @@ state = {"frame": None, "frame_id": 0, "frame_time": 0.0,   # newest camera fram
 history = deque(maxlen=6)                                     # last 6 AI results, for a steady label
 
 def smooth(boxes, fallback):
-    """Keep a label only if it appears in at least 3 of the last 6 AI results (no flicker)."""
+    """Keep a label only if it appears in at least 2 of the last 6 AI results (no flicker)."""
     best = None
     if boxes:
         x1, y1, x2, y2, label, conf = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
         best = (label, conf)
     elif fallback:
         best = fallback
-    history.append(best if best and best[1] >= MIN_CONF else None)
+    history.append(best if best and best[1] >= 0.35 and "not a fruit" not in best[0].lower() else None)
     labels = [h[0] for h in history if h]
     if not labels:
         return None
     label, n = Counter(labels).most_common(1)[0]
-    if n < 3:
+    if n < 2:
         return None
     return label, sum(h[1] for h in history if h and h[0] == label) / n
 
@@ -172,7 +172,7 @@ def keep_best(boxes):
     return out
 
 def ai_worker():
-    """Thread 2: run detector + classifier on the newest frame, as fast as the CPU allows."""
+    """Thread 2: run candidate region localization + FruitCNN classifier, as fast as CPU allows."""
     last_id, n, t0 = -1, 0, time.time()
     while True:
         with lock:
@@ -181,27 +181,54 @@ def ai_worker():
             time.sleep(0.01); continue
         last_id = fid
         h, w = frame.shape[:2]
-        det = detector.predict(frame, imgsz=DET_SIZE, conf=DET_CONF, verbose=False)[0]
         boxes, fallback = [], None
-        for (x1, y1, x2, y2) in (det.boxes.xyxy.cpu().numpy().astype(int) if len(det.boxes) else []):
-            pw, ph = int(0.10 * (x2 - x1)), int(0.10 * (y2 - y1))   # pad 10 %
-            if (x2 - x1) * (y2 - y1) > 0.60 * w * h:              # whole wall / box, not a fruit
-                continue
-            if skin_ratio(frame[y1:y2, x1:x2]) > 0.35:            # a hand or face, not a fruit
-                continue
-            crop = frame[max(0, y1 - ph):min(h, y2 + ph), max(0, x1 - pw):min(w, x2 + pw)]
-            label, conf = classify(crop)
-            if "not a fruit" not in label.lower():
-                boxes.append((x1, y1, x2, y2, label, conf))
-        boxes = keep_best(boxes)
-        if not boxes:                                            # detector missed: find it by colour
+
+        # 1. Computer Vision Region Proposal Detector + PyTorch FruitCNN Model
+        try:
+            results = detect_and_classify_multi_objects(
+                frame,
+                model=cnn_model,
+                transform=transform,
+                device=device,
+                confidence_threshold=30.0,
+                min_area=800
+            )
+            for r in results:
+                x, y, bw, bh = r['box']
+                label = r['class']
+                conf = r['confidence'] / 100.0 if r['confidence'] > 1.0 else r['confidence']
+                if "not a fruit" not in label.lower() and conf >= 0.35:
+                    boxes.append((x, y, x + bw, y + bh, label, conf))
+        except Exception as e:
+            pass
+
+        # 2. YOLOWorld Detector backup if method 1 finds nothing
+        if not boxes and detector is not None:
+            try:
+                det = detector.predict(frame, imgsz=DET_SIZE, conf=DET_CONF, verbose=False)[0]
+                for (x1, y1, x2, y2) in (det.boxes.xyxy.cpu().numpy().astype(int) if len(det.boxes) else []):
+                    pw, ph = int(0.10 * (x2 - x1)), int(0.10 * (y2 - y1))
+                    if (x2 - x1) * (y2 - y1) > 0.60 * w * h:
+                        continue
+                    if skin_ratio(frame[y1:y2, x1:x2]) > 0.35:
+                        continue
+                    crop = frame[max(0, y1 - ph):min(h, y2 + ph), max(0, x1 - pw):min(w, x2 + pw)]
+                    label, conf = classify(crop)
+                    if "not a fruit" not in label.lower() and conf >= 0.35:
+                        boxes.append((x1, y1, x2, y2, label, conf))
+            except Exception:
+                pass
+
+        # 3. Colour region locator backup if still no boxes
+        if not boxes:
             region = colour_region(frame)
             if region:
                 x1, y1, x2, y2 = region
                 label, conf = classify(frame[y1:y2, x1:x2])
-                if "not a fruit" not in label.lower() and conf >= COLOUR_BOX_CONF:                      # only keep it if clearly a fruit
+                if "not a fruit" not in label.lower() and conf >= 0.35:
                     boxes.append((x1, y1, x2, y2, label, conf))
-            # no whole-image guess any more: no box = "no fruit seen"
+
+        boxes = keep_best(boxes)
         n += 1
         live = smooth(boxes, fallback)
         with lock:
