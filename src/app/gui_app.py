@@ -48,7 +48,7 @@ except ImportError:
 from src.engine.model import FruitCNN, CLASS_NAMES, classify_fruit_frame, detect_and_classify_multi_objects, TemporalObjectTracker
 
 # ESP32 Configuration
-ESP32_IP = "192.168.1.21"
+ESP32_IP = "192.168.4.1"
 STREAM_URL = f"http://{ESP32_IP}/stream"
 CONTROL_URL = f"http://{ESP32_IP}/control"
 

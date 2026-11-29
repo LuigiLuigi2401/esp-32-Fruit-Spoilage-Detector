@@ -1,20 +1,22 @@
-# 🍎 ESP32-CAM AI Fruit Spoilage Detector & Multi-Sensor System (v2.1.0)
+# 🍎 ESP32-CAM AI Fruit Spoilage Detector & Multi-Sensor System (v2.2.0)
 
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.8+-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)](https://opencv.org/)
 [![PyQt6](https://img.shields.io/badge/PyQt6-Modern%20UI-41CD52?style=for-the-badge&logo=qt&logoColor=white)](https://www.qt.io/)
 [![ESP32-CAM](https://img.shields.io/badge/Hardware-ESP32--CAM-000000?style=for-the-badge&logo=espressif&logoColor=white)](https://www.espressif.com/)
-[![Version](https://img.shields.io/badge/Release-v2.1.0-blue?style=for-the-badge)](https://github.com/)
+[![Version](https://img.shields.io/badge/Release-v2.2.0-blue?style=for-the-badge)](https://github.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-An end-to-end, real-time edge AI computer vision and IoT multi-sensor system for fruit freshness classification, gas spoilage detection, and environmental telemetry. Powered by **ESP32-CAM** MJPEG video streaming, **DHT22** (temperature/humidity) and **MQ-135** (gas spoilage) hardware integration, **PyTorch MobileNetV2** & **YOLO-World** zero-shot object detection, and modern **PyQt6** glassmorphic desktop & **Flask** web application dashboards.
+An end-to-end, real-time edge AI computer vision and IoT multi-sensor system for fruit freshness classification, gas spoilage detection, and environmental telemetry. Powered by **ESP32-CAM** standalone Wi-Fi AP Hotspot (`ESP32-CAM-Fruitbox` / `192.168.4.1`) & MJPEG video streaming, **DHT22** (temperature/humidity) and **MQ-135** (gas spoilage) hardware integration, **PyTorch MobileNetV2** & **YOLO-World** zero-shot object detection, and modern **PyQt6** glassmorphic desktop, **Flask** web application dashboards, and **PWA Mobile Application**.
 
 ---
 
 ## 📸 System Highlights
 
+* **Standalone Direct Wi-Fi Access Point (v2.2.0)**: Broadcasts its own high-speed Wi-Fi Access Point (`ESP32-CAM-Fruitbox` / `192.168.4.1`) for direct data transfer to PC and mobile devices without requiring external Wi-Fi routers.
+* **Hybrid Mobile PWA & Desktop Integration**: Full-featured mobile web application (`/mobile`) with real-time stream controls, telemetry charts, CSV logs, and PWA offline installation.
 * **Multi-Object Localization & Batching**: Localizes multiple fruits simultaneously on live stream feeds and processes regions of interest in a single batched PyTorch tensor forward pass (~22ms CPU latency).
-* **Multi-Sensor Environmental Telemetry (v2.1.0)**: Reads ambient temperature and humidity via DHT22 (GPIO 15) and detects volatile spoilage gases using an MQ-135 sensor (GPIO 13 / ADC2) with ADC2 Wi-Fi pause protection.
+* **Multi-Sensor Environmental Telemetry**: Reads ambient temperature and humidity via DHT22 (GPIO 15) and detects volatile spoilage gases using an MQ-135 sensor (GPIO 13 / ADC2) with ADC2 Wi-Fi pause protection.
 * **Temporal Multi-Object Anti-Jitter Tracking**: Utilizes IoU spatial matching, 4-frame noise persistence grace periods, and Exponential Moving Average (EMA) coordinate smoothing ($\alpha = 0.35$) to eliminate bounding box flickering.
 * **Out-Of-Distribution Non-Fruit Rejection**: Rejects non-fruit background objects (wires, keyboards, monitors) using geometric aspect-ratio constraints ($0.25 \le w/h \le 3.8$) and Softmax logit margin thresholding ($\Delta P \ge 0.12$).
 * **Fruitbox YOLO-World Live Dashboard**: Provides open-vocabulary multi-object detection paired with real-time sensor plotting and CSV spoilage logging (`src/fruitbox/dashboard.py`).
@@ -108,7 +110,7 @@ esp-32-Fruit-Spoilage-Detector/
 │   │   └── gui_app.py           # Main window, video canvas, controls & snapshot manager
 │   ├── engine/                  # Computer Vision & Deep Learning Engine
 │   │   └── model.py             # FruitCNN, OpenCV region proposal, Tracker, NMS
-│   ├── fruitbox/                # Fruitbox Multi-Sensor & YOLO-World Dashboard Suite (v2.1.0)
+│   ├── fruitbox/                # Fruitbox Multi-Sensor & YOLO-World Dashboard Suite (v2.2.0)
 │   │   ├── dashboard.py         # Flask live video + DHT22/MQ135 dashboard
 │   │   ├── monitor.py           # Continuous async monitoring & telemetry logger
 │   │   ├── capture_esp32.py     # Live dataset sample grabber
@@ -153,8 +155,8 @@ esp-32-Fruit-Spoilage-Detector/
   ```bash
   python -m src.cli.wifi_config --ssid "YourWiFiName" --password "YourPassword"
   ```
-* **Option B: Fallback Smartphone Access Point**:
-  If Wi-Fi connection fails, connect to hotspot `ESP32-CAM-Setup`, open `http://192.168.4.1`, and save your network credentials.
+* **Option B: Direct Access Point Hotspot Mode (v2.2.0)**:
+  Connect PC or mobile Wi-Fi directly to hotspot `ESP32-CAM-Fruitbox` (password: `12345678`). Access stream and telemetry directly at `http://192.168.4.1` without needing a Wi-Fi router.
 
 ---
 
@@ -165,7 +167,7 @@ esp-32-Fruit-Spoilage-Detector/
 python main.py
 ```
 
-#### Option B: Fruitbox Multi-Sensor & Vision Dashboard (v2.1.0)
+#### Option B: Fruitbox Multi-Sensor & Vision Dashboard (v2.2.0)
 ```bash
 python -m src.fruitbox.dashboard
 ```

@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from src.engine.model import FruitCNN, CLASS_NAMES, get_default_transform, detect_and_classify_multi_objects, get_model_summary_info
 
 # ------------------------------------------------------------------ settings
-ESP32_IP   = os.getenv("ESP32_IP", "192.168.1.31")     # Auto-detected active ESP32 IP
+ESP32_IP   = os.getenv("ESP32_IP", "192.168.4.1")     # Auto-detected active ESP32 IP (Default AP Hotspot: 192.168.4.1)
 STREAM_URL = f"http://{ESP32_IP}:81/stream"          # MJPEG video stream from camera
 LOG_FILE   = os.path.join("monitor_output", "log.csv")
 MOBILE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "mobile_app"))

@@ -112,7 +112,9 @@ void readSensors() {
         }
     } else if (is_ap_mode) {
         WiFi.mode(WIFI_AP);
-        WiFi.softAP("ESP32-CAM-Setup");
+        IPAddress apIP(192, 168, 4, 1);
+        WiFi.softAPConfig(apIP, apIP, IPAddress(255, 255, 255, 0));
+        WiFi.softAP("ESP32-CAM-Fruitbox", "12345678");
     }
 
     lastSensorRead = millis();
@@ -329,7 +331,7 @@ void setup() {
     WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);   // Disable brownout detector
     Serial.begin(115200);
     delay(1000);
-    Serial.println("\n=== Fruitbox High-FPS ESP32-CAM Vision & Sensor Firmware v2.1.0 ===");
+    Serial.println("\n=== Fruitbox High-FPS ESP32-CAM Vision & Sensor Firmware v2.2.0 ===");
 
     pinMode(LED_FLASH_GPIO, OUTPUT);
     digitalWrite(LED_FLASH_GPIO, LOW);
@@ -403,14 +405,19 @@ void setup() {
             Serial.println("mDNS started! Access at: http://esp32-cam.local");
         }
     } else {
-        is_connected = false;
+        is_connected = true;
         is_ap_mode = true;
-        Serial.println("\n[Wi-Fi Connection Failed!]");
-        Serial.println("Starting Access Point: 'ESP32-CAM-Setup'");
+        Serial.println("\n[Station Mode Unavailable - Launching Direct Access Point Hotspot Mode]");
         
         WiFi.disconnect();
         WiFi.mode(WIFI_AP);
-        WiFi.softAP("ESP32-CAM-Setup");
+        IPAddress apIP(192, 168, 4, 1);
+        WiFi.softAPConfig(apIP, apIP, IPAddress(255, 255, 255, 0));
+        WiFi.softAP("ESP32-CAM-Fruitbox", "12345678");
+
+        Serial.println("[AP Hotspot Active!] Connect Wi-Fi to 'ESP32-CAM-Fruitbox' (pass: 12345678)");
+        Serial.println("Camera Stream: http://192.168.4.1:81/stream");
+        Serial.println("Sensors API: http://192.168.4.1/sensors");
     }
 
     startCameraServer();

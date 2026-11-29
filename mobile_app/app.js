@@ -4,7 +4,8 @@
  */
 
 // Default Server Host URL
-let serverHost = localStorage.getItem('fruitbox_server_host') || window.location.origin;
+let defaultOrigin = (window.location.origin && window.location.origin !== 'null' && !window.location.origin.startsWith('file://')) ? window.location.origin : 'http://192.168.4.1:5000';
+let serverHost = localStorage.getItem('fruitbox_server_host') || defaultOrigin;
 if (serverHost.endsWith('/')) serverHost = serverHost.slice(0, -1);
 
 const $ = id => document.getElementById(id);
