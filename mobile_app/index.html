@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Fruitbox AI Mobile</title>
+  <link rel="manifest" href="/mobile/manifest.json">
+  <link rel="stylesheet" href="/mobile/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- Top App Header -->
+  <header class="app-header">
+    <div class="app-title">
+      <span>🍎</span> Fruitbox Mobile AI
+    </div>
+    <div class="status-indicator">
+      <span class="dot-pulse" id="dot-pulse"></span>
+      <span id="status-text">CONNECTING</span>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="container">
+
+    <!-- TAB 1: Live AI Stream & Real-time Spoilage Monitor -->
+    <section id="tab-live" class="tab-content active">
+      
+      <!-- Spoilage Risk Status Banner -->
+      <div class="card" style="padding: 10px;">
+        <div id="banner" class="hero-banner">INITIALIZING</div>
+        <div id="reason" class="hero-reason">Connecting to neural classification engine...</div>
+      </div>
+
+      <!-- Camera Live Video Feed Card -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Live AI Camera Feed</span>
+          <button class="btn btn-outline" id="pause-btn">Pause Stream</button>
+        </div>
+        <div class="stream-wrapper">
+          <img id="mobile-stream" class="stream-img" alt="Connecting to ESP32 Camera Stream...">
+        </div>
+        <div class="stream-controls">
+          <span id="livetime">Connecting...</span>
+          <span id="fps-badge" style="font-weight: 700; color: var(--accent-cyan);">-- FPS</span>
+        </div>
+      </div>
+
+      <!-- Active ROI Bounding Boxes Inspection Card -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Active Detections (ROI Bounding Boxes)</span>
+        </div>
+        <table class="mobile-table">
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th>Conf</th>
+              <th>Box [X,Y,W,H]</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="mobile-box-rows">
+            <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No active detections</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </section>
+
+    <!-- TAB 2: Telemetry Tiles & Charts -->
+    <section id="tab-sensors" class="tab-content">
+
+      <!-- Telemetry Readings Tile Grid -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Live Environmental Sensors</span>
+          <span style="font-size: 10px; color: var(--text-muted);">Last Sync: <span id="last-sync">--</span></span>
+        </div>
+        <div class="grid-2">
+          <div class="tile">
+            <div class="tile-val" id="t">--</div>
+            <div class="tile-label">Temperature (&deg;C)</div>
+          </div>
+          <div class="tile">
+            <div class="tile-val" id="h">--</div>
+            <div class="tile-label">Humidity (%)</div>
+          </div>
+          <div class="tile">
+            <div class="tile-val" id="r">--</div>
+            <div class="tile-label">Gas vs Fresh</div>
+          </div>
+          <div class="tile">
+            <div class="tile-val" id="g">--</div>
+            <div class="tile-label">Gas Raw (ADC)</div>
+          </div>
+        </div>
+        <div style="font-size: 11px; margin-top: 10px; color: var(--text-muted);">
+          <b>Current AI Class:</b> <span id="ai-label" style="color: var(--accent-cyan); font-weight: 700;">--</span>
+        </div>
+      </div>
+
+      <!-- Gas Level Trend Chart -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Gas Level Ratio Trend</span>
+        </div>
+        <canvas id="gasChartCanvas" height="150"></canvas>
+      </div>
+
+      <!-- Climate Telemetry Chart -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Climate Telemetry (&deg;C &amp; %)</span>
+        </div>
+        <canvas id="climChartCanvas" height="150"></canvas>
+      </div>
+
+    </section>
+
+    <!-- TAB 3: History & Log Export -->
+    <section id="tab-history" class="tab-content">
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Historical Spoilage Checks</span>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-outline" id="export-csv-btn">Export CSV</button>
+            <button class="btn btn-danger" id="clear-log-btn">Clear Log</button>
+          </div>
+        </div>
+        <table class="mobile-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Label</th>
+              <th>Status</th>
+              <th>Temp</th>
+              <th>Humid</th>
+              <th>Gas</th>
+            </tr>
+          </thead>
+          <tbody id="mobile-history-rows">
+            <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Awaiting telemetry data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </section>
+
+    <!-- TAB 4: Diagnostics & Host Settings -->
+    <section id="tab-settings" class="tab-content">
+
+      <!-- Server Host Connection Card -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Server Connection Settings</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="server-host-input">Flask Server Host URL / IP:</label>
+          <input type="text" id="server-host-input" class="form-input" placeholder="e.g. http://192.168.1.100:5000">
+        </div>
+        <button class="btn" id="save-host-btn" style="width: 100%;">Save &amp; Connect</button>
+      </div>
+
+      <!-- System Diagnostic Information Card -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">System Diagnostic Info</span>
+        </div>
+        <div style="font-size: 12px; line-height: 1.8; color: var(--text-muted);">
+          <div><b>AI Model:</b> <span id="sys-arch" style="color: var(--text-main);">FruitCNN</span> (<span id="sys-params">--</span> params)</div>
+          <div><b>Execution Device:</b> <span id="sys-dev" style="color: var(--text-main);">--</span></div>
+          <div><b>AI Latency:</b> <span id="sys-latency" style="color: var(--accent-cyan); font-weight: 700;">-- ms</span></div>
+          <div><b>Camera ESP32 IP:</b> <span id="sys-ip" style="color: var(--text-main);">--</span></div>
+        </div>
+      </div>
+
+      <!-- Mobile Console Debug Output -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Mobile Debug Event Console</span>
+        </div>
+        <div class="log-box" id="mobile-log">Mobile app initialized. Select server host to begin.</div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav">
+    <a class="nav-item active" data-tab="tab-live">
+      <span class="nav-icon">📷</span>
+      <span>Live AI</span>
+    </a>
+    <a class="nav-item" data-tab="tab-sensors">
+      <span class="nav-icon">📊</span>
+      <span>Sensors</span>
+    </a>
+    <a class="nav-item" data-tab="tab-history">
+      <span class="nav-icon">📋</span>
+      <span>History</span>
+    </a>
+    <a class="nav-item" data-tab="tab-settings">
+      <span class="nav-icon">⚙️</span>
+      <span>Settings</span>
+    </a>
+  </nav>
+
+  <script src="/mobile/app.js"></script>
+</body>
+</html>

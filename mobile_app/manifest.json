@@ -1,0 +1,22 @@
+{
+  "short_name": "Fruitbox AI",
+  "name": "Fruit Spoilage & Telemetry Mobile Monitor",
+  "icons": [
+    {
+      "src": "/mobile/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/mobile/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "/mobile",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "display": "standalone",
+  "orientation": "portrait",
+  "description": "Mobile app for ESP32-CAM AI Fruit Spoilage Detection and Multi-Sensor Telemetry."
+}

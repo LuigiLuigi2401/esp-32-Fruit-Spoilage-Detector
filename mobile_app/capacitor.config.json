@@ -1,0 +1,10 @@
+{
+  "appId": "com.fruitbox.spoilage.app",
+  "appName": "Fruitbox AI Spoilage Monitor",
+  "webDir": "mobile_app",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

@@ -171,6 +171,20 @@ python -m src.fruitbox.dashboard
 ```
 Open `http://localhost:5000` to view real-time YOLO-World fruit localization, live temperature, humidity, gas concentration graphs, and spoilage risk warnings.
 
+#### Option C: Mobile Application & Progressive Web App (PWA)
+1. Launch the dashboard server (`python -m src.fruitbox.dashboard`).
+2. Open `http://<YOUR_PC_IP>:5000/mobile` from any mobile browser (iOS Safari / Android Chrome) on the same Wi-Fi network.
+3. Tap **"Add to Home Screen"** to install it as a standalone Progressive Web App (PWA).
+4. Features:
+   * **Live AI Stream View**: High-FPS MJPEG stream display with real-time ROI bounding box overlays.
+   * **Active ROI Inspector**: Detailed coordinates `[X, Y, W, H]`, labels, and confidence scores.
+   * **Spoilage Risk Banner**: Instant FRESH, EARLY WARNING, or SPOILED risk status with diagnostic details.
+   * **Sensor Telemetry**: Temperature (°C), Humidity (%), Gas Ratio, and Raw ADC values.
+   * **Dynamic Charts**: Interactive Chart.js trend charts for gas ratio and climate telemetry.
+   * **History & Export**: Spoilage checks table, CSV export, and clear log actions.
+   * **Server Settings & Log Console**: Configurable host IP manager and real-time mobile debug log console.
+
+
 ---
 
 ## 📊 Performance Benchmarks & Figures

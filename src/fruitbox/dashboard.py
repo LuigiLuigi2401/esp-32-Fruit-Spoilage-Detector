@@ -7,16 +7,18 @@ Layout:
 - Real-time environmental readings (DHT22 Temp & Humidity, MQ-135 Gas Sensor Ratio & Raw ADC)
 - Dynamic telemetry trend charts (Gas ratio & climate history)
 - Historical telemetry log table with CSV export and log clearing tools
+- PWA & Hybrid Mobile Application Integration (/mobile, /sw.js, /manifest.json)
 
 Run:    python src/fruitbox/dashboard.py
-Open:   http://localhost:5000
+Open:   http://localhost:5000  (Desktop Web UI)
+Open:   http://localhost:5000/mobile  (Mobile PWA UI)
 """
 import csv, glob, os, sys, threading, time
 from collections import Counter, deque
 import cv2, numpy as np, requests
 from PIL import Image
 import torch; torch.set_num_threads(2)          # leave CPU free for video streaming
-from flask import Flask, Response, jsonify
+from flask import Flask, Response, jsonify, send_from_directory, request
 from ultralytics import YOLOWorld
 
 # Add project root to sys.path so src imports work reliably
@@ -27,6 +29,7 @@ from src.engine.model import FruitCNN, CLASS_NAMES, get_default_transform, detec
 ESP32_IP   = os.getenv("ESP32_IP", "192.168.1.31")     # Auto-detected active ESP32 IP
 STREAM_URL = f"http://{ESP32_IP}:81/stream"          # MJPEG video stream from camera
 LOG_FILE   = os.path.join("monitor_output", "log.csv")
+MOBILE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "mobile_app"))
 MIN_CONF   = 0.60                                    # below this confidence the label is "unsure"
 WARN_RATIO, SPOIL_RATIO = 1.3, 2.0
 DET_WEIGHTS = "yolov8s-worldv2.pt"
@@ -269,6 +272,9 @@ def add_header(response):
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Headers"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
     return response
 
 @app.route("/stream.mjpg")
@@ -327,8 +333,10 @@ def api_sysinfo():
     })
     return jsonify(info)
 
-@app.route("/api/clear_logs", methods=["POST"])
+@app.route("/api/clear_logs", methods=["POST", "OPTIONS"])
 def api_clear_logs():
+    if request.method == "OPTIONS":
+        return jsonify({"status": "ok"})
     if os.path.exists(LOG_FILE):
         try:
             os.remove(LOG_FILE)
@@ -352,6 +360,22 @@ def api_data():
         with open(LOG_FILE, newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
     return jsonify(rows[-100:])
+
+@app.route("/mobile")
+def mobile_index():
+    return send_from_directory(MOBILE_DIR, "index.html")
+
+@app.route("/mobile/<path:filename>")
+def mobile_static(filename):
+    return send_from_directory(MOBILE_DIR, filename)
+
+@app.route("/manifest.json")
+def pwa_manifest():
+    return send_from_directory(MOBILE_DIR, "manifest.json")
+
+@app.route("/sw.js")
+def pwa_sw():
+    return send_from_directory(MOBILE_DIR, "sw.js")
 
 @app.route("/")
 def index():
@@ -406,6 +430,7 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
   <div class="head">
     <h2>Live Camera AI Stream</h2>
     <div style="display:flex;gap:8px">
+      <button onclick="window.location.href='/mobile'" style="background:#0284c7;color:#fff;border:none;">📱 Mobile App View</button>
       <button id="pause">Pause</button>
     </div>
   </div>
@@ -615,5 +640,5 @@ refresh(); setInterval(refresh,10000);
 </script></body></html>"""
 
 if __name__ == "__main__":
-    print("Dashboard running at http://localhost:5000")
+    print("Dashboard running at http://0.0.0.0:5000")
     app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)
