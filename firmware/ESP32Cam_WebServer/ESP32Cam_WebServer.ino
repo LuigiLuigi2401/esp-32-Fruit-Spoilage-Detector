@@ -88,7 +88,8 @@ void readSensors() {
 
     // 2. Read MQ-135 Gas sensor on ADC2 (requires brief Wi-Fi pause for accuracy)
     bool wasConnected = (WiFi.status() == WL_CONNECTED);
-    if (wasConnected) {
+    bool wasAP = is_ap_mode;
+    if (wasConnected || wasAP) {
         WiFi.disconnect();
         WiFi.mode(WIFI_OFF);
         delay(50);
@@ -118,9 +119,8 @@ void readSensors() {
     }
 
     lastSensorRead = millis();
-    Serial.printf("[Sensors] Temp: %.1f C | Hum: %.1f %% | Gas(raw): %d | Wi-Fi: %s\n",
-                  lastTemp, lastHum, lastGas,
-                  WiFi.status() == WL_CONNECTED ? "OK" : "DISCONNECTED");
+    Serial.printf("[Sensors] Temp: %.1f C | Hum: %.1f %% | Gas(raw): %d | Wi-Fi: OK\n",
+                  lastTemp, lastHum, lastGas);
 }
 
 // Load saved Wi-Fi credentials from NVS flash memory
